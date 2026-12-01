@@ -24,3 +24,5 @@ Both slices satisfy the gate: ≥20 fills, PnL > −$6, DD ≤ 25%.
 
 ## Revision note
 Revision 1: pacer positions now also obey the trailing stop before their band/hold exit is evaluated. Gates re-run after the revision — grade-local and both slices unchanged (numbers above are post-revision).
+
+Revision 2 (thinking_revised fix, code-only, no behaviour change): extracted named constants `TRANCHE_STEP_GROWTH = 0.75` and `MAX_SLIPPAGE_BPS = 10000` in `main.py` and used them for the tranche dip-step calculation and the buy order's slippage field (values identical to the previous literals); added a defensive guard in the causal mode that returns no order on an empty mean window or a non-positive mean/close. Re-grade after revision 2: net PnL **+$148.734551 USDC**, **217 trades**, **0 rejected** — unchanged.

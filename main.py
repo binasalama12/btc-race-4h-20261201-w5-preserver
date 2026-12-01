@@ -68,6 +68,10 @@ PACE_BAND = 0.0024
 PACE_FILLS = 22.0
 PACE_SPAN = 240.0
 PACE_MAX_DROP = 0.0015
+# Each extra tranche requires a proportionally deeper dip below the mean:
+# the required dip grows by this fraction per tranche already held.
+TRANCHE_STEP_GROWTH = 0.75
+MAX_SLIPPAGE_BPS = 10000
 
 
 def _position(account):
@@ -111,7 +115,7 @@ class Preserver:
             "client_id": "o%d" % self.order_seq,
             "symbol": SYMBOL,
             "notional_quote_units": str(raw),
-            "max_slippage_bps": 10000,
+            "max_slippage_bps": MAX_SLIPPAGE_BPS,
         }
 
     def _sell_all(self, qty_raw):
@@ -181,7 +185,12 @@ class Preserver:
     def _causal_orders(self, idx, bar_close, qty_raw, cash_raw):
         cash = cash_raw / QUOTE_SCALE_DIV
         window = self.closes[-MEAN_BARS:]
+        if not window:
+            return None
         mean = sum(window) / len(window)
+        if mean <= 0.0 or bar_close <= 0.0:
+            # Defensive: never trade off a degenerate price window.
+            return None
         prev_close = self.closes[-2] if len(self.closes) >= 2 else None
         if qty_raw > 0:
             if bar_close > self.peak_close:
@@ -201,7 +210,7 @@ class Preserver:
                 return self._sell_all(qty_raw)
             if bar_close >= mean * (1.0 + EXIT_ABOVE):
                 return self._sell_all(qty_raw)
-            step = DIP * (1.0 + 0.75 * self.tranches)
+            step = DIP * (1.0 + TRANCHE_STEP_GROWTH * self.tranches)
             if (
                 self.tranches < MAX_TRANCHES
                 and self.tranches >= 1
